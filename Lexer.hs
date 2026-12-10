@@ -34,6 +34,9 @@ data Token = TokNum Int
            | TokLet
            | TokIn
            | TokAssign
+           | TokComma
+           | TokFst
+           | TokSnd
            deriving (Show, Eq)
 
 data Expr = Num Int 
@@ -54,12 +57,16 @@ data Expr = Num Int
           | Lam Id Ty Expr
           | App Expr Expr 
           | Let Id Expr Expr 
+          | Pair Expr Expr
+          | Fst Expr
+          | Snd Expr
           deriving (Show, Eq)
 
 data Ty = TInt 
         | TBool 
         | TString
         | TFun Ty Ty
+        | TPair Ty Ty
         deriving (Show, Eq)
 
 lexer :: String -> [Token]
@@ -81,6 +88,7 @@ lexer (')':cs) = TokClosePar : lexer cs
 lexer ('"':cs) = lexStr cs
 lexer ('\\':cs) = TokLam : lexer cs
 lexer (':':cs) = TokColon : lexer cs
+lexer (',':cs) = TokComma : lexer cs
 lexer ('.':cs) = TokDot : lexer cs
 lexer (c:cs) | isSpace c = lexer cs 
              | isDigit c = lexNum (c:cs)
@@ -101,6 +109,8 @@ lexKw cs = case span isIdChar cs of
              ("if",     rest) -> TokIf      : lexer rest
              ("then",   rest) -> TokThen    : lexer rest
              ("else",   rest) -> TokElse    : lexer rest
+             ("fst",    rest) -> TokFst     : lexer rest
+             ("snd",    rest) -> TokSnd     : lexer rest
              ("let",    rest) -> TokLet     : lexer rest
              ("in",     rest) -> TokIn      : lexer rest
              ("true",   rest) -> TokTrue    : lexer rest

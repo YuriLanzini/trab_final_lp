@@ -8,6 +8,7 @@ prettyTy :: Ty -> String
 prettyTy TInt = "Int"
 prettyTy TBool = "Bool"
 prettyTy TString = "String"
+prettyTy (TPair a b) = "(" ++ prettyTy a ++ ", " ++ prettyTy b ++ ")"
 prettyTy (TFun a b) = left ++ " -> " ++ prettyTy b 
   where left = case a of 
                  TFun _ _ -> "(" ++ prettyTy a ++ ")"
@@ -33,6 +34,9 @@ pretty (Or e1 e2) = bin "||" e1 e2
 pretty (Concat e1 e2) = bin "++" e1 e2
 pretty (Let x e1 e2) = 
   "(let " ++ x ++ " = " ++ pretty e1 ++ " in " ++ pretty e2 ++ ")"
+pretty (Pair e1 e2) = "(" ++ pretty e1 ++ ", " ++ pretty e2 ++ ")"
+pretty (Fst e) = "(fst " ++ pretty e ++ ")"
+pretty (Snd e) = "(snd " ++ pretty e ++ ")"
 pretty (If e1 e2 e3) = 
   "(if " ++ pretty e1 ++ " then " ++ pretty e2 ++ " else " ++ pretty e3 ++ ")"
 
@@ -117,6 +121,22 @@ inferType ctx e@(Equal e1 e2) = do
 inferType ctx (Let x e1 e2) = do 
     t1 <- inferType ctx e1 
     inferType ((x, t1) : ctx) e2 
+inferType ctx (Pair e1 e2) = do
+    t1 <- inferType ctx e1
+    t2 <- inferType ctx e2
+    return (TPair t1 t2)
+inferType ctx e@(Fst e1) = do
+    t <- inferType ctx e1
+    case t of
+      TPair t1 _ -> Right t1
+      _ -> Left $ "Erro: fst exige um par, mas em " ++ pretty e
+                  ++ " o operando tem tipo " ++ prettyTy t
+inferType ctx e@(Snd e1) = do
+    t <- inferType ctx e1
+    case t of
+      TPair _ t2 -> Right t2
+      _ -> Left $ "Erro: snd exige um par, mas em " ++ pretty e
+                  ++ " o operando tem tipo " ++ prettyTy t
 inferType ctx e@(If e1 e2 e3) = do 
     tCond <- inferType ctx e1 
     tThen <- inferType ctx e2 
@@ -134,6 +154,7 @@ comparavel :: Ty -> Bool
 comparavel TInt = True
 comparavel TBool = True
 comparavel TString = True
+comparavel (TPair a b) = comparavel a && comparavel b
 comparavel _ = False
 
 inferLogic :: Ctx -> String -> Expr -> Expr -> Expr -> Either String Ty

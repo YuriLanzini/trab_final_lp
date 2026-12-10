@@ -16,6 +16,9 @@ import Lexer
     '^'     { TokPow }
     '=='    { TokEq }
     '='     { TokAssign }
+    ','     { TokComma }
+    'fst'   { TokFst }
+    'snd'   { TokSnd }
     'let'   { TokLet }
     'in'    { TokIn }
     '<'     { TokLess }
@@ -68,6 +71,8 @@ Exp : Exp '+' Exp       { Sum $1 $3 }
 
 -- Aplicacao por justaposicao, associativa a esquerda: f a b = (f a) b
 App : App Atom          { App $1 $2 }
+    | 'fst' Atom        { Fst $2 }
+    | 'snd' Atom        { Snd $2 }
     | Atom              { $1 }
 
 Atom : num              { Num $1 }
@@ -76,6 +81,7 @@ Atom : num              { Num $1 }
      | 'false'          { Boolean False }
      | var              { Var $1 }
      | '(' Exp ')'      { $2 }
+     | '(' Exp ',' Exp ')'  { Pair $2 $4 }
 
 -- Tipos: Int, Bool, String e funcoes (-> associa a direita)
 Type : 'Int'            { TInt }
@@ -83,6 +89,7 @@ Type : 'Int'            { TInt }
      | 'String'         { TString }
      | Type '->' Type   { TFun $1 $3 }
      | '(' Type ')'     { $2 }
+     | '(' Type ',' Type ')' { TPair $2 $4 }
 
 { 
 parseError :: [Token] -> a 
