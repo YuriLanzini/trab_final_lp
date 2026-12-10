@@ -12,41 +12,110 @@ subst (Lam y t body) x v
   | x == y = Lam y t body 
   | otherwise = Lam y t (subst body x v)
 subst (Sum e1 e2) x v = Sum (subst e1 x v) (subst e2 x v)
+subst (Sub e1 e2) x v = Sub (subst e1 x v) (subst e2 x v)
 subst (Mult e1 e2) x v = Mult (subst e1 x v) (subst e2 x v)
+subst (Div e1 e2) x v = Div (subst e1 x v) (subst e2 x v)
+subst (Pow e1 e2) x v = Pow (subst e1 x v) (subst e2 x v)
 subst (Equal e1 e2) x v = Equal (subst e1 x v) (subst e2 x v)
+subst (Less e1 e2) x v = Less (subst e1 x v) (subst e2 x v)
+subst (And e1 e2) x v = And (subst e1 x v) (subst e2 x v)
+subst (Or e1 e2) x v = Or (subst e1 x v) (subst e2 x v)
+subst (Concat e1 e2) x v = Concat (subst e1 x v) (subst e2 x v)
+
+subst (Let y e1 e2) x v 
+  | x == y    = Let y (subst e1 x v) e2 
+  | otherwise = Let y (subst e1 x v) (subst e2 x v)
 subst (If e1 e2 e3) x v = If (subst e1 x v) (subst e2 x v) (subst e3 x v)
 subst e _ _ = e 
 
-eval :: Expr -> Int 
-eval (Num n) = n 
-eval (Sum e1 e2) = 
-    let v1 = eval e1 
-        v2 = eval e2 
-      in v1 + v2 
-eval (Mult e1 e2) = 
-    let v1 = eval e1 
-        v2 = eval e2 
-      in v1 * v2 
+data Val = VInt Int 
+         | VBool Bool 
+         | VStr String 
+         | VLam Id Ty Expr 
+         deriving (Show, Eq)
 
-step :: Expr -> Expr 
-step (Sum (Num n1) (Num n2)) = Num (n1 + n2)
-step (Sum (Num n1) e2) = 
-    let e2' = step e2 
-     in Sum (Num n1) e2' 
-step (Sum e1 e2) = 
-    let e1' = step e1 
-     in Sum e1' e2 
-step (Mult (Num n1) (Num n2)) = Num (n1 * n2)
-step (Mult (Num n1) e2) = 
-    let e2' = step e2 
-     in Mult (Num n1) e2' 
-step (Mult e1 e2) = 
-    let e1' = step e1 
-     in Mult e1' e2 
-step (App (Lam x t body) arg) = subst body x arg
-step (App e1 e2) = App (step e1) e2
-step e = e 
+evalV :: Expr -> Maybe Val 
+evalV (Num n) = Just (VInt n)
+evalV (Boolean b) = Just (VBool b)
+evalV (Str s) = Just (VStr s)
+evalV (Sum e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    return (VInt (v1 + v2))
+evalV (Sub e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    return (VInt (v1 - v2))
+evalV (Mult e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    return (VInt (v1 * v2))
+evalV (Div e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    if v2 == 0 
+      then Nothing 
+      else return (VInt (v1 `div` v2))
+evalV (Pow e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    if v2 < 0 
+      then Nothing 
+      else return (VInt (v1 ^ v2))
+evalV (Less e1 e2) = do 
+    v1 <- eval e1 
+    v2 <- eval e2 
+    return (VBool (v1 < v2))
+evalV (Equal e1 e2) = do 
+    v1 <- evalV e1 
+    v2 <- evalV e2 
+    return (VBool (v1 == v2))
+evalV (And e1 e2) = do 
+    b1 <- evalBool e1 
+    if b1 then fmap VBool (evalBool e2) else return (VBool False)
+evalV (Or e1 e2) = do 
+    b1 <- evalBool e1 
+    if b1 then return (VBool True) else fmap VBool (evalBool e2)
+evalV (Concat e1 e2) = do 
+    s1 <- evalStr e1 
+    s2 <- evalStr e2 
+    return (VStr (s1 ++ s2))
+evalV (If e1 e2 e3) = do 
+    c <- evalBool e1 
+    if c then evalV e2 else evalV e3 
+evalV (Lam x t body) = Just (VLam x t body)
+evalV (App e1 e2) = do 
+    f <- evalV e1 
+    case f of 
+      VLam x _ body -> do 
+        arg <- evalV e2 
+        evalV (subst body x (valToExpr arg))
+      _ -> Nothing 
+evalV (Let x e1 e2) = do 
+    v1 <- evalV e1 
+    evalV (subst e2 x (valToExpr v1))
+evalV (Var _) = Nothing 
 
-execute :: Expr -> [Expr]
-execute e | step e == e = [e] 
-          | otherwise   = e : execute (step e) 
+valToExpr :: Val -> Expr 
+valToExpr (VInt n) = Num n 
+valToExpr (VBool b) = Boolean b 
+valToExpr (VStr s) = Str s 
+valToExpr (VLam x t body) = Lam x t body 
+
+eval :: Expr -> Maybe Int 
+eval e = case evalV e of 
+           Just (VInt n) -> Just n 
+           _             -> Nothing 
+
+evalBool :: Expr -> Maybe Bool 
+evalBool e = case evalV e of 
+               Just (VBool b) -> Just b 
+               _              -> Nothing 
+
+evalExpr :: Expr -> Maybe Expr 
+evalExpr e = fmap valToExpr (evalV e)
+
+evalStr :: Expr -> Maybe String 
+evalStr e = case evalV e of 
+              Just (VStr s) -> Just s 
+              _             -> Nothing
