@@ -104,7 +104,6 @@ lexStr cs = case span (/= '"') cs of
               (str, '"':rest) -> TokStr str : lexer rest
               _               -> error "Erro lexico: string nao terminada"
 
--- Palavras reservadas, nomes de tipos e identificadores (variaveis)
 lexKw :: String -> [Token]
 lexKw cs = case span isIdChar cs of
              ("if",     rest) -> TokIf      : lexer rest
