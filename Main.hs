@@ -5,7 +5,6 @@ import Parser
 import TypeChecker
 import Interpreter
 
--- Semantica de grande passo: imprime Just v ou Nothing (erro de execucao)
 main :: IO ()
 main = do 
   s <- getContents 

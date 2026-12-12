@@ -69,7 +69,6 @@ Exp : Exp '+' Exp       { Sum $1 $3 }
     | 'let' var '=' Exp 'in' Exp     { Let $2 $4 $6 }
     | App               { $1 }
 
--- Aplicacao por justaposicao, associativa a esquerda: f a b = (f a) b
 App : App Atom          { App $1 $2 }
     | 'fst' Atom        { Fst $2 }
     | 'snd' Atom        { Snd $2 }
@@ -83,7 +82,6 @@ Atom : num              { Num $1 }
      | '(' Exp ')'      { $2 }
      | '(' Exp ',' Exp ')'  { Pair $2 $4 }
 
--- Tipos: Int, Bool, String e funcoes (-> associa a direita)
 Type : 'Int'            { TInt }
      | 'Bool'           { TBool }
      | 'String'         { TString }
