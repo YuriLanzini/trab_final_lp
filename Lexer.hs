@@ -57,9 +57,9 @@ data Expr = Num Int
           | Lam Id Ty Expr
           | App Expr Expr 
           | Let Id Expr Expr 
-          | Pair Expr Expr
-          | Fst Expr
-          | Snd Expr
+          | Pair Expr Expr 
+          | Fst Expr 
+          | Snd Expr 
           deriving (Show, Eq)
 
 data Ty = TInt 
@@ -104,6 +104,7 @@ lexStr cs = case span (/= '"') cs of
               (str, '"':rest) -> TokStr str : lexer rest
               _               -> error "Erro lexico: string nao terminada"
 
+-- Palavras reservadas, nomes de tipos e identificadores (variaveis)
 lexKw :: String -> [Token]
 lexKw cs = case span isIdChar cs of
              ("if",     rest) -> TokIf      : lexer rest
